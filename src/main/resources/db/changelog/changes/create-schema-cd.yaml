@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: create_schema_CD
+      author: ${author}
+      changes:
+        - sql:
+            sql: CREATE SCHEMA CD;

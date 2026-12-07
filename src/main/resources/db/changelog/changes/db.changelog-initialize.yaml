@@ -1,0 +1,31 @@
+databaseChangeLog:
+  - changeSet:
+      id: insert_CD01_USR_1
+      author: ${author}
+      validCheckSum: ANY
+      changes:
+        - insert:
+            schemaName: CD
+            tableName: TCD01_USR
+            columns:
+              - column:
+                  name: CD01_USRID_C
+                  value: "jorva128"
+              - column:
+                  name: CD01_PWD_C
+                  value: "jorva"
+              - column:
+                  name: CD01_EMAIL_C
+                  value: "jorva128@jmail.com"
+              - column:
+                  name: CD01_CREATE_S
+                  valueComputed: CURRENT_TIMESTAMP
+              - column:
+                  name: CD01_CREATE_USER_C
+                  value: "SYSTEM"
+              - column:
+                  name: CD01_LAST_UPDT_S
+                  valueComputed: CURRENT_TIMESTAMP
+              - column:
+                  name: CD01_LAST_UPDT_USER_C
+                  value: "SYSTEM"

@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/create-schema-cd.yaml
+  - include:
+      file: db/changelog/changes/db.changelog-TCD01_USR.yaml
+#  - include:
+#      file: db/changelog/changes/db.changelog-initialize.yaml

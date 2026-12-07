@@ -1,0 +1,65 @@
+databaseChangeLog:
+  - changeSet:
+      id: create_CD01_USR
+      author: ${author}
+      changes:
+        - createTable:
+            tableName: TCD01_USR
+            schemaName: CD
+            remarks: Master list of CD Users - Control Device (CD).
+            columns:
+              - column:
+                  name: CD01_USR_K
+                  type: BIGINT
+                  remarks: System assigned value used to uniquely identify a User record.
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+                    primaryKeyName: TCD011
+              - column:
+                  name: CD01_USRID_C
+                  type: VARCHAR(8)
+                  remarks: User ID.
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: TCD012
+              - column:
+                  name: CD01_PWD_C
+                  type: VARCHAR(255)
+                  remarks: User password hash.
+                  constraints:
+                    nullable: false
+              - column:
+                 name: CD01_EMAIL_C
+                 type: VARCHAR(255)
+                 remarks: User email address.
+                 constraints:
+                   nullable: false
+                   unique: true
+                   uniqueConstraintName: TCD013
+              - column:
+                  name: CD01_CREATE_S
+                  type: DATETIME
+                  remarks: Date and time the record was created.
+                  constraints:
+                    nullable: false
+              - column:
+                  name: CD01_CREATE_USER_C
+                  type: VARCHAR(8)
+                  remarks: The USER ID of the person who created the record.
+                  constraints:
+                    nullable: false
+              - column:
+                  name: CD01_LAST_UPDT_S
+                  type: DATETIME
+                  remarks: The date and time the record was last updated.
+                  constraints:
+                    nullable: false
+              - column:
+                  name: CD01_LAST_UPDT_USER_C
+                  type: VARCHAR(8)
+                  remarks: The USER ID of the person who last updated the record.
+                  constraints:
+                    nullable: false

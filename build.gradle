@@ -13,6 +13,18 @@ java {
 	}
 }
 
+sourceSets {
+	integrationTest {
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
+	}
+}
+
+configurations {
+	integrationTestImplementation.extendsFrom testImplementation
+	integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
 repositories {
 	mavenCentral()
 }
@@ -44,12 +56,42 @@ dependencies {
 	testCompileOnly 'org.projectlombok:lombok'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'
+
+	// Cucumber 7.23.0 is aligned with the JUnit 5.12.2 managed by Spring Boot 3.5.x
+	integrationTestImplementation platform('io.cucumber:cucumber-bom:7.23.0')
+	integrationTestImplementation 'io.cucumber:cucumber-java'
+	integrationTestImplementation 'io.cucumber:cucumber-spring'
+	integrationTestImplementation 'io.cucumber:cucumber-junit-platform-engine'
+	integrationTestImplementation 'org.junit.platform:junit-platform-suite'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
 	testLogging {
 		events "passed", "skipped", "failed"
-		exceptionFormat "full"
+		exceptionFormat = "full"
 	}
+}
+
+tasks.register('integrationTest', Test) {
+	description = 'Runs the Cucumber integration tests.'
+	group = 'verification'
+	testClassesDirs = sourceSets.integrationTest.output.classesDirs
+	classpath = sourceSets.integrationTest.runtimeClasspath
+	useJUnitPlatform()
+	shouldRunAfter tasks.named('test')
+
+	def cucumberTags = providers.gradleProperty('cucumberTags')
+	if (cucumberTags.isPresent()) {
+		systemProperty 'cucumber.filter.tags', cucumberTags.get()
+	}
+
+	testLogging {
+		events "passed", "skipped", "failed"
+		exceptionFormat = "full"
+	}
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('integrationTest')
 }

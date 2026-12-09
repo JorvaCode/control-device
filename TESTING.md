@@ -56,3 +56,32 @@ The GitHub Actions workflow `.github/workflows/ci.yml` runs on every push and pu
 3. Runs the Cucumber integration tests with `./gradlew integrationTest`.
 4. Uploads the Cucumber and Gradle reports as the `test-reports` artifact.
 
+## Container image
+
+The `Dockerfile` is a single-stage image based on
+`eclipse-temurin:21-jre-alpine`, pinned by digest. The Spring Boot jar is built
+before the image, so the build context only needs `build/libs/device-*.jar`:
+
+```powershell
+.\gradlew.bat bootJar
+docker build --build-arg APP_VERSION=0.0.1-SNAPSHOT -t control-device-app:latest .
+```
+
+The image runs as the non-root `appuser` (UID 10001) and exposes port 8080.
+
+### Publishing to Quay.io
+
+When a pull request is merged into `main` (or the workflow is dispatched
+manually on `main`), the `publish-image` job runs after the test job succeeds:
+
+1. Builds the application jar with `./gradlew bootJar`.
+2. Reads the version from Gradle (`0.0.1-SNAPSHOT` by default).
+3. Builds the image with the `APP_VERSION`, `CI_REPOSITORY` and `CI_SHA` build
+   arguments, which populate the OCI labels.
+4. Pushes it to `quay.io/jorvacode/control-device-app` with these tags:
+   - `latest`
+   - the full Git commit SHA (`${{ github.sha }}`)
+
+The job authenticates with the repository secrets `QUAY_USERNAME` and
+`QUAY_PASSWORD`. The Quay repository must exist beforehand and those
+credentials must have write access to it.

@@ -1,0 +1,35 @@
+# Build the application jar first: ./gradlew bootJar
+# Then start the stack: docker compose up --build
+
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "127.0.0.1", "-t", "healthcheck", "-m", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-0.0.1-SNAPSHOT}
+        CI_REPOSITORY: ${CI_REPOSITORY:-local}
+        CI_SHA: ${CI_SHA:-local}
+    depends_on:
+      mqtt:
+        condition: service_healthy
+    environment:
+      MQTT_BROKERURL: tcp://mqtt:1883
+      MQTT_TOPIC: java/prueba/mqtt
+      # JWT_SECRET: change-me
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

@@ -12,8 +12,8 @@ HELP.md
 TESTING.md
 Dockerfile
 .dockerignore
-compose.yaml
-mosquitto.conf
+ops/compose.yml
+ops/mosquitto.conf
 gradle
 gradlew
 gradlew.bat

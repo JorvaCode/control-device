@@ -5,14 +5,14 @@ This project keeps unit tests and Cucumber integration tests in separate source 
 ## Structure
 
 ```text
-src/integrationTest/java/com/control/cucumber/
+src/integration-test/java/com/control/cucumber/
   CucumberIntegrationTest.java          JUnit Platform suite that runs the Cucumber engine
   CucumberSpringConfiguration.java      Full Spring Boot context on a random port (MQTT client mocked)
   CucumberHooks.java                    Database cleanup and mock reset before each scenario
   context/ScenarioContext.java          Token and HTTP response shared by the steps
   support/ApiClient.java                HTTP helper built on TestRestTemplate
   steps/                                English step definitions
-src/integrationTest/resources/
+src/integration-test/resources/
   junit-platform.properties             Glue package, plugins and reports
   features/                             Gherkin features
 ```

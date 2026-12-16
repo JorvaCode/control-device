@@ -1,0 +1,58 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/control-device-app-alerts.yml
+
+scrape_configs:
+  # 1. Métricas internas de Spring Boot Actuator
+  - job_name: 'control-device-app'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['control-device-app:8080']
+
+  # 2. Sonda externa: Liveness
+  - job_name: 'control-device-app-liveness'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://control-device-app:8080/actuator/health/liveness']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # 3. Sonda externa: Readiness
+  - job_name: 'control-device-app-readiness'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://control-device-app:8080/actuator/health/readiness']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # 4. Sonda externa: Contrato (ajusta la ruta si tienes un endpoint público distinto a /actuator/health)
+  - job_name: 'control-device-app-contract'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://control-device-app:8080/actuator/health']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

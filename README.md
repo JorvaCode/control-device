@@ -16,7 +16,7 @@ API REST en Spring Boot para la gestión de usuarios y dispositivos de control, 
 ## Requisitos
 
 - JDK 21.
-- Un broker MQTT accesible si se ejecuta la aplicación fuera de Compose (por defecto `tcp://localhost:1883`).
+- Un broker MQTT accesible para publicar y recibir mensajes (por defecto `tcp://localhost:1883`). La aplicación arranca aunque el broker no esté disponible: reintenta la conexión en segundo plano y devuelve `503` al publicar mientras está desconectada.
 - Docker o Podman con Compose para levantar la pila de operaciones.
 
 ## Estructura del proyecto
@@ -24,7 +24,11 @@ API REST en Spring Boot para la gestión de usuarios y dispositivos de control, 
 ```text
 .
 ├── .github/workflows/ci.yml     CI: tests y publicación de la imagen en Quay
-├── .opencode/                   Configuración de OpenCode y skills
+├── .opencode/                   Configuración de OpenCode: skills, comandos y agentes
+├── docs/                        Specs SDD y guías del flujo de desarrollo
+│   ├── sdd/                     Plantilla y workflow Spec-Driven Development
+│   └── specs/                   Especificaciones versionadas por funcionalidad
+├── AGENTS.md                    Guía del proyecto para agentes de IA (arquitectura, comandos, reglas)
 ├── Dockerfile                   Imagen JRE de la aplicación
 ├── build.gradle                 Dependencias y tareas (test, integrationTest, bootJar)
 ├── ops/                         Stack de Docker Compose y configuración de operaciones
@@ -51,8 +55,17 @@ La aplicación escucha en `http://localhost:8080`. Las variables principales son
 | --- | --- | --- |
 | `MQTT_BROKERURL` | `tcp://localhost:1883` | URL del broker MQTT |
 | `MQTT_TOPIC` | `java/prueba/mqtt` | Topic por defecto para publicar |
+| `MQTT_USERNAME` | vacío | Usuario opcional para autenticación en el broker MQTT |
+| `MQTT_PASSWORD` | vacío | Contraseña opcional para autenticación en el broker MQTT |
 
 > La base H2 es en memoria y se inicializa en cada arranque mediante Liquibase. La consola H2 está disponible en `http://localhost:8080/h2-console`; su acceso remoto solo se habilita explícitamente en el entorno de Compose.
+
+#### Resiliencia MQTT
+
+- `MqttConfig` crea el cliente Paho sin conectar y un `TaskScheduler` dedicado; la conexión se inicia de forma asíncrona al arrancar la aplicación.
+- Si el broker no está disponible, `MqttService` reintenta con backoff exponencial de `1s` a `30s` sin bloquear el arranque ni el login JWT.
+- Al reconectar, vuelve a suscribirse al topic configurado y reintenta suscripciones fallidas.
+- `POST /api/mqtt/publish` devuelve `503 Service Unavailable` con el cuerpo `MQTT broker unavailable, retry later` mientras el cliente no esté conectado.
 
 ### Endpoints principales
 
@@ -69,7 +82,7 @@ Otros recursos útiles:
 - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 - Actuator: `/actuator/health`, `/actuator/info`, `/actuator/prometheus`
 
-Los errores de autenticación devuelven `401`, los errores de validación devuelven `400` y los errores internos devuelven `500`.
+Los errores de autenticación devuelven `401`, los errores de validación devuelven `400`, el broker MQTT no disponible devuelve `503` y los errores internos devuelven `500`.
 
 ### Base de datos y migraciones
 
@@ -191,13 +204,14 @@ Requiere los secretos de repositorio `QUAY_USERNAME` y `QUAY_PASSWORD`. El repos
 
 ## OpenCode y skills
 
-El repositorio incluye configuración para [OpenCode](https://opencode.ai) en el directorio `.opencode/`.
+El repositorio incluye configuración para [OpenCode](https://opencode.ai) en el directorio `.opencode/`, además de `AGENTS.md` y `docs/sdd/` para el flujo de trabajo **Spec-Driven Development (SDD)**.
 
 ### Configuración de OpenCode
 
 - `.opencode/opencode.jsonc` define el modelo por defecto, el agente por defecto (`build`), la configuración de agentes y servidores MCP.
 - El servidor MCP `filesystem` apunta a una ruta local de la máquina del desarrollador (`C:/Users/Jorva/MCP`); ajústala a tu entorno si usas esa integración.
-- Las carpetas `.opencode/agents/` y `.opencode/mcps/` están reservadas para definiciones de agentes y MCP.
+- `.opencode/agents/` contiene agentes propios: `revisor.md` (revisión de código en modo subagente sin permisos de edición) y `depurador.md` (depuración guiada de errores).
+- `.opencode/commands/` contiene los comandos SDD `/spec-feature`, `/implement-spec` y `/verify-spec`.
 - `.opencode/.gitignore` excluye `node_modules`, `package.json`, `package-lock.json` y `bun.lock`, por lo que las dependencias locales de OpenCode no se versionan.
 
 ### Skills
@@ -205,7 +219,7 @@ El repositorio incluye configuración para [OpenCode](https://opencode.ai) en el
 Una skill de OpenCode es una instrucción especializada que se guarda en:
 
 ```text
-.opencode/skills/<nombre-de-la-skill>/skill.md
+.opencode/skills/<nombre-de-la-skill>/SKILL.md
 ```
 
 El archivo comienza con un frontmatter YAML con `name` y `description`. OpenCode detecta la skill por su descripción y carga sus instrucciones cuando la tarea coincide con ella. Un ejemplo de estructura:
@@ -221,16 +235,47 @@ description: Cuándo debe utilizarse esta skill.
 Instrucciones detalladas para la tarea.
 ```
 
-Actualmente el proyecto incluye la skill `git-conventional-commit` en `.opencode/skills/git-conventional-commit/skill.md`, pensada para generar mensajes de commit siguiendo **Conventional Commits**:
+Skills incluidas actualmente:
+
+| Skill | Propósito |
+| --- | --- |
+| `sdd-workflow` | Metodología SDD: redactar, aprobar, implementar y verificar specs en `docs/specs/` |
+| `java-architecture` | Clean Code, SOLID, patrones de diseño, capas e inyección de dependencias |
+| `java-api-security` | Endpoints REST, DTOs, validación, códigos HTTP, OpenAPI y JWT |
+| `java-persistence` | Entidades JPA, repositorios Spring Data, transacciones y Liquibase |
+| `java-messaging` | MQTT/Paho, reconexión, backoff, callbacks y resiliencia |
+| `java-testing` | Tests unitarios JUnit 5 + Mockito e integración Cucumber/Spring Boot |
+| `git-conventional-commit` | Mensajes de commit siguiendo **Conventional Commits** |
+
+La skill `git-conventional-commit` indica:
 
 - Tipos permitidos: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `perf`, `build`, `ci`.
 - Formato: `tipo(scope): descripción`.
 - Descripción en presente, sin punto final, sin mayúscula inicial y con un máximo de 72 caracteres.
-- Si falta información para clasificar el cambio, la skill indica preguntar antes de generar el commit.
+- Si falta información para clasificar el cambio, pregunta antes de generar el commit.
 
-Para añadir una nueva skill, crea su carpeta dentro de `.opencode/skills/`, añade el `skill.md` con el frontmatter correspondiente y describe claramente cuándo debe activarse.
+Para añadir una nueva skill, crea su carpeta dentro de `.opencode/skills/`, añade `SKILL.md` con el frontmatter correspondiente y describe claramente cuándo debe activarse.
+
+### Flujo SDD con OpenCode
+
+El flujo recomendado para nuevas funcionalidades está documentado en [docs/sdd/WORKFLOW.md](docs/sdd/WORKFLOW.md):
+
+```text
+Idea -> /spec-feature -> revisar y aprobar spec (Approved) -> /implement-spec -> /verify-spec -> commit
+```
+
+| Comando | Resultado |
+| --- | --- |
+| `/spec-feature <requisito>` | Crea `docs/specs/<feature>.md` (estado `Draft`) siguiendo `docs/sdd/SPEC_TEMPLATE.md`, preguntando antes si falta contexto |
+| `/implement-spec docs/specs/<feature>.md` | Implementa una spec `Approved`/`In Progress` aplicando las skills Java y añadiendo tests |
+| `/verify-spec docs/specs/<feature>.md` | Verifica cada `AC-*` contra los tests, ejecuta `test -> integrationTest -> check -> bootJar` y marca la spec como `Implemented` si todo pasa |
+
+Las especificaciones se versionan en `docs/specs/`. La guía del proyecto para agentes (`AGENTS.md`) resume arquitectura, comandos, reglas de estilo y convenciones de pruebas.
 
 ## Documentación relacionada
 
+- [AGENTS.md](AGENTS.md): guía del proyecto para agentes de IA (arquitectura, comandos, estilo y reglas).
+- [docs/sdd/WORKFLOW.md](docs/sdd/WORKFLOW.md): flujo Spec-Driven Development y uso de skills/comandos.
+- [docs/sdd/SPEC_TEMPLATE.md](docs/sdd/SPEC_TEMPLATE.md): plantilla de especificaciones.
 - [TESTING.md](TESTING.md): estructura de las pruebas de integración, comandos y publicación de la imagen.
 - [HELP.md](HELP.md): referencias oficiales de Spring Boot y enlaces útiles del proyecto.

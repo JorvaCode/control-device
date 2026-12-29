@@ -7,7 +7,7 @@ This project keeps unit tests and Cucumber integration tests in separate source 
 ```text
 src/integration-test/java/com/control/cucumber/
   CucumberIntegrationTest.java          JUnit Platform suite that runs the Cucumber engine
-  CucumberSpringConfiguration.java      Full Spring Boot context on a random port (MQTT client mocked)
+  CucumberSpringConfiguration.java      Full Spring Boot context on a random port (MQTT client and TaskScheduler mocked)
   CucumberHooks.java                    Database cleanup and mock reset before each scenario
   context/ScenarioContext.java          Token and HTTP response shared by the steps
   support/ApiClient.java                HTTP helper built on TestRestTemplate
@@ -42,10 +42,13 @@ src/integration-test/resources/
 ## Notes
 
 - Tests start the real application with `@SpringBootTest(webEnvironment = RANDOM_PORT)` and call it over HTTP, so security filters, JWT, controllers, services, JPA and Liquibase are exercised.
-- `MqttClient` is replaced with a `@MockitoBean`, so no MQTT broker is required. The publish scenarios verify the interaction with the mock.
+- `MqttClient` and `TaskScheduler` are replaced with `@MockitoBean`, so no MQTT broker is required. The publish scenarios verify the interaction with the mock.
+- MQTT scenarios cover publishing while the broker is unavailable: the API keeps working (login returns **200**) and `POST /api/mqtt/publish` returns **503** with `MQTT broker unavailable, retry later`; once the broker recovers, publishing returns **200** again.
 - The `TCD01_USR` table is cleaned before every scenario, so scenarios are independent.
 - Unauthenticated requests now return **401** through `JwtAuthenticationEntryPoint`.
 - Bean validation errors (for example, an invalid email) now return **400** through `GlobalExceptionHandler`.
+
+For the full SDD workflow (specs, implementation and verification), see [docs/sdd/WORKFLOW.md](docs/sdd/WORKFLOW.md) and [AGENTS.md](AGENTS.md).
 
 ## Continuous integration
 

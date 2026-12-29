@@ -65,15 +65,15 @@ class MqttTestControllerTest {
     }
 
     @Test
-    void sendMessage_whenMqttExceptionThrown_shouldReturn500WithErrorMessage() throws Exception {
+    void sendMessage_whenMqttExceptionThrown_shouldReturn503WithUnavailableMessage() throws Exception {
         MqttException mqttException = new MqttException(MqttException.REASON_CODE_CLIENT_NOT_CONNECTED);
         doThrow(mqttException).when(mqttService).publish("devices/led", "ON");
 
         mockMvc.perform(post("/api/mqtt/publish")
                         .param("topic", "devices/led")
                         .param("message", "ON"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string("MQTT Error: " + mqttException.getMessage()));
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string("MQTT broker unavailable, retry later"));
     }
 
     @Test

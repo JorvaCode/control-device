@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 class MqttConfigTest {
@@ -26,10 +28,12 @@ class MqttConfigTest {
     void setUp() {
         mqttConfig = new MqttConfig();
         ReflectionTestUtils.setField(mqttConfig, "brokerUrl", BROKER_URL);
+        ReflectionTestUtils.setField(mqttConfig, "username", "");
+        ReflectionTestUtils.setField(mqttConfig, "password", "");
     }
 
     @Test
-    void mqttClientCreatesAndConnectsClientWithExpectedOptions() throws Exception {
+    void mqttClientCreatesClientWithExpectedConstructorArgumentsWithoutConnecting() throws Exception {
         List<Object[]> constructorCalls = new ArrayList<>();
         try (MockedConstruction<MqttClient> construction = mockConstruction(MqttClient.class, (mock, context) -> constructorCalls.add(context.arguments().toArray()))) {
 
@@ -43,20 +47,44 @@ class MqttConfigTest {
             assertThat(constructorArguments[1].toString()).startsWith("SpringBootClient_");
             assertThat(constructorArguments[2]).isInstanceOf(MemoryPersistence.class);
 
-            org.mockito.ArgumentCaptor<MqttConnectOptions> optionsCaptor =  org.mockito.ArgumentCaptor.forClass(MqttConnectOptions.class);
-            verify(client).connect(optionsCaptor.capture());
-
-            MqttConnectOptions options = optionsCaptor.getValue();
-            assertThat(options.isCleanSession()).isTrue();
-            assertThat(options.isAutomaticReconnect()).isTrue();
+            verify(client, never()).connect(any(MqttConnectOptions.class));
         }
     }
 
     @Test
-    void mqttConfigIsConfigurationWithMqttClientBean() throws Exception {
+    void mqttConnectOptionsWithoutCredentialsShouldUseSafeDefaults() {
+        MqttConnectOptions options = mqttConfig.mqttConnectOptions();
+
+        assertThat(options.isCleanSession()).isTrue();
+        assertThat(options.isAutomaticReconnect()).isFalse();
+        assertThat(options.getConnectionTimeout()).isEqualTo(10);
+        assertThat(options.getKeepAliveInterval()).isEqualTo(30);
+        assertThat(options.getUserName()).isNull();
+        assertThat(options.getPassword()).isNull();
+    }
+
+    @Test
+    void mqttConnectOptionsWithCredentialsShouldSetUsernameAndPassword() {
+        ReflectionTestUtils.setField(mqttConfig, "username", "mqtt-user");
+        ReflectionTestUtils.setField(mqttConfig, "password", "mqtt-pass");
+
+        MqttConnectOptions options = mqttConfig.mqttConnectOptions();
+
+        assertThat(options.getUserName()).isEqualTo("mqtt-user");
+        assertThat(options.getPassword()).isEqualTo("mqtt-pass".toCharArray());
+    }
+
+    @Test
+    void mqttConfigIsConfigurationWithExpectedBeans() throws Exception {
         assertThat(MqttConfig.class.isAnnotationPresent(org.springframework.context.annotation.Configuration.class)).isTrue();
 
-        Method method = MqttConfig.class.getMethod("mqttClient");
-        assertThat(method.isAnnotationPresent(org.springframework.context.annotation.Bean.class)).isTrue();
+        Method clientMethod = MqttConfig.class.getMethod("mqttClient");
+        assertThat(clientMethod.isAnnotationPresent(org.springframework.context.annotation.Bean.class)).isTrue();
+
+        Method optionsMethod = MqttConfig.class.getMethod("mqttConnectOptions");
+        assertThat(optionsMethod.isAnnotationPresent(org.springframework.context.annotation.Bean.class)).isTrue();
+
+        Method schedulerMethod = MqttConfig.class.getMethod("mqttTaskScheduler");
+        assertThat(schedulerMethod.isAnnotationPresent(org.springframework.context.annotation.Bean.class)).isTrue();
     }
 }

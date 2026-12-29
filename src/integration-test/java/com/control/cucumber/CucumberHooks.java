@@ -7,6 +7,7 @@ import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.when;
 
 public class CucumberHooks {
 
@@ -23,6 +24,7 @@ public class CucumberHooks {
     public void resetScenarioState() {
         userRepository.deleteAll();
         reset(mqttClient);
+        when(mqttClient.isConnected()).thenReturn(true);
         scenarioContext.reset();
     }
 }

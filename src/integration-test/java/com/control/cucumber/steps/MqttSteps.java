@@ -2,6 +2,7 @@ package com.control.cucumber.steps;
 
 import com.control.cucumber.context.ScenarioContext;
 import com.control.cucumber.support.ApiClient;
+import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import org.eclipse.paho.client.mqttv3.MqttClient;
@@ -13,9 +14,11 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 public class MqttSteps {
 
@@ -27,6 +30,16 @@ public class MqttSteps {
 
     @Autowired
     private MqttClient mqttClient;
+
+    @Given("the MQTT broker is unavailable")
+    public void theMqttBrokerIsUnavailable() {
+        when(mqttClient.isConnected()).thenReturn(false);
+    }
+
+    @When("the MQTT broker becomes available")
+    public void theMqttBrokerBecomesAvailable() {
+        when(mqttClient.isConnected()).thenReturn(true);
+    }
 
     @When("I publish message {string} to topic {string} without a token")
     public void iPublishMessageToTopicWithoutAToken(String message, String topic) {
@@ -56,8 +69,8 @@ public class MqttSteps {
     }
 
     @Then("no MQTT message should be published")
-    public void noMqttMessageShouldBePublished() {
-        verifyNoInteractions(mqttClient);
+    public void noMqttMessageShouldBePublished() throws Exception {
+        verify(mqttClient, never()).publish(any(), any(MqttMessage.class));
     }
 
     private String publishUrl(String topic, String message) {

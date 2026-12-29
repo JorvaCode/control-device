@@ -2,6 +2,7 @@ package com.control.controller;
 
 import com.control.service.MqttService;
 import org.eclipse.paho.client.mqttv3.MqttException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,7 +25,8 @@ public class MqttTestController {
             mqttService.publish(topic, message);
             return ResponseEntity.ok("MQTT Message Sent");
         } catch (MqttException e) {
-            return ResponseEntity.internalServerError().body("MQTT Error: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("MQTT broker unavailable, retry later");
         }
     }
 }
